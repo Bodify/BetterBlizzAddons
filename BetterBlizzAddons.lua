@@ -4,6 +4,11 @@ local L = BBA.L
 if AddonList.BetterBlizzHook then return end
 AddonList.BetterBlizzHook = true
 
+if not AddonList.SearchBox then
+    print("BetterBlizzAddons: AddonList.SearchBox not found.")
+    return
+end
+
 local BetterBlizzAddons = CreateFrame("Frame")
 
 function BetterBlizzAddons:OnEvent(event, ...)
