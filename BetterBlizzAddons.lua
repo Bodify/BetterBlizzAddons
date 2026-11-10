@@ -27,10 +27,22 @@ local function SortByTitle(a, b)
     return aTitle < bTitle;
 end
 
+local function GetAddonCharacter()
+    local dropdown = AddonList.Dropdown
+    if dropdown and dropdown.CollectSelectionData then
+        local _, _, selections = dropdown:CollectSelectionData()
+        local selected = selections and selections[1]
+        local data = selected and selected.GetData and selected:GetData()
+        if data == "All" then return nil end
+        if type(data) == "string" then return data end
+    end
+    return UnitGUID("player")
+end
+
 function BetterBlizzAddons:RemoveAddonCategories()
     local dataProvider = CreateTreeDataProvider();
     local filterText = AddonList.SearchBox:GetText():lower();
-    local character = UnitName("player");
+    local character = GetAddonCharacter();
 
     local enabledGroups = {};
     local disabledGroups = {};
@@ -49,7 +61,7 @@ function BetterBlizzAddons:RemoveAddonCategories()
             local isEnabled = enabledState > Enum.AddOnEnableState.None;
             local treatAsDisabled = not isEnabled or reason == "DEP_DISABLED";
 
-            local entry = { addonIndex = i };
+            local entry = { addonIndex = i, disabled = treatAsDisabled };
             local targetGroup = treatAsDisabled and disabledGroups or enabledGroups;
 
             if name == group then
@@ -66,13 +78,24 @@ function BetterBlizzAddons:RemoveAddonCategories()
         end
     end
 
+    for group, children in pairs(groupChildren) do
+        if not enabledGroups[group] and not disabledGroups[group] then
+            for _, child in ipairs(children) do
+                local childName = C_AddOns.GetAddOnInfo(child.addonIndex);
+                local targetGroup = child.disabled and disabledGroups or enabledGroups;
+                targetGroup[childName] = child;
+            end
+            groupChildren[group] = nil;
+        end
+    end
+
     local function InsertSortedGroups(groupTable)
         local sortedGroups = {};
         for groupName in pairs(groupTable) do
             table.insert(sortedGroups, groupName);
         end
         table.sort(sortedGroups, function(a, b)
-            return RemoveColorCodes(a):lower() < RemoveColorCodes(b):lower();
+            return SortByTitle(groupTable[a], groupTable[b]);
         end);
 
         for _, groupName in ipairs(sortedGroups) do
